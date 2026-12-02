@@ -1004,6 +1004,7 @@ bool HtmlToPdfConverter::convertDocuments(const QList<ObjectSettings>& inputs, c
     QEventLoop loop;
     QElapsedTimer timeout;
     QElapsedTimer paintWait;
+    QElapsedTimer statusWait;
     timeout.start();
     int loadAttempts = 0;
     bool success = false;
@@ -1202,13 +1203,15 @@ bool HtmlToPdfConverter::convertDocuments(const QList<ObjectSettings>& inputs, c
     };
 
     waitForWindowStatus = [&]() {
-        const int statusBudget = object.stopSlowScripts ? 2000 : 120000;
-        if (timeout.elapsed() > statusBudget) {
-            finish(false, QStringLiteral("timed out waiting for window.status"));
-            return;
-        }
         if (object.windowStatus.isEmpty()) {
             printPage();
+            return;
+        }
+        // The budget covers only this wait, not page load or earlier phases.
+        if (!statusWait.isValid()) statusWait.start();
+        const int statusBudget = object.stopSlowScripts ? 2000 : 120000;
+        if (statusWait.elapsed() > statusBudget) {
+            finish(false, QStringLiteral("timed out waiting for window.status"));
             return;
         }
         page.runJavaScript(QStringLiteral("String(window.status)"), [&](const QVariant& value) {

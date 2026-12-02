@@ -345,5 +345,17 @@ if(EXISTS "/usr/lib/qt6/libexec/QtWebEngineProcess")
             wkhtmltopdf-ng-per-object-page-numbers-check
             wkhtmltopdf-ng-extra-features-check
             wkhtmltopdf-ng-pdf-edit-check PROPERTIES TIMEOUT 120)
+        add_test(NAME wkhtmltopdf-ng-slow-load-check
+            COMMAND /bin/bash ${CMAKE_CURRENT_SOURCE_DIR}/slow_load.sh
+                $<TARGET_FILE:wkhtmltopdf-ng>
+                ${CMAKE_CURRENT_BINARY_DIR}/slow-load-check)
+        add_test(NAME wkhtmltopdf-ng-flag-order-check
+            COMMAND /bin/bash ${CMAKE_CURRENT_SOURCE_DIR}/flag_order.sh
+                $<TARGET_FILE:wkhtmltopdf-ng>
+                ${CMAKE_CURRENT_BINARY_DIR}/flag-order-check)
+        set_tests_properties(wkhtmltopdf-ng-slow-load-check wkhtmltopdf-ng-flag-order-check
+            PROPERTIES
+                ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox"
+                TIMEOUT 60)
     endif()
 endif()

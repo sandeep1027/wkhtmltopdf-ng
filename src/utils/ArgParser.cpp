@@ -37,6 +37,10 @@ QString expandOption(const QString& argument)
 
 bool needsValue(const QString& option)
 {
+    // These match the --header-/--footer- prefixes below but take no value.
+    if (option == QStringLiteral("--header-line") || option == QStringLiteral("--footer-line")) {
+        return false;
+    }
     return option == QStringLiteral("--page-size") || option == QStringLiteral("--orientation") ||
            option.startsWith(QStringLiteral("--margin-")) || option == QStringLiteral("--dpi") ||
            option == QStringLiteral("--image-dpi") || option == QStringLiteral("--image-quality") ||
