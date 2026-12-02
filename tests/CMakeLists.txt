@@ -353,7 +353,12 @@ if(EXISTS "/usr/lib/qt6/libexec/QtWebEngineProcess")
             COMMAND /bin/bash ${CMAKE_CURRENT_SOURCE_DIR}/flag_order.sh
                 $<TARGET_FILE:wkhtmltopdf-ng>
                 ${CMAKE_CURRENT_BINARY_DIR}/flag-order-check)
+        add_test(NAME wkhtmltopdf-ng-local-access-check
+            COMMAND /bin/bash ${CMAKE_CURRENT_SOURCE_DIR}/local_access.sh
+                $<TARGET_FILE:wkhtmltopdf-ng>
+                ${CMAKE_CURRENT_BINARY_DIR}/local-access-check)
         set_tests_properties(wkhtmltopdf-ng-slow-load-check wkhtmltopdf-ng-flag-order-check
+            wkhtmltopdf-ng-local-access-check
             PROPERTIES
                 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox"
                 TIMEOUT 60)

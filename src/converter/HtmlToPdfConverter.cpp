@@ -64,13 +64,22 @@ void logAt(const GlobalSettings& global, int minRank, const QString& message)
 class HeaderInterceptor final : public QWebEngineUrlRequestInterceptor {
 public:
     HeaderInterceptor(const QMap<QString, QString>& headers, bool propagate,
-                      bool allowAllLocal, const QStringList& allowedPaths)
+                      bool allowAllLocal, const QStringList& allowedPaths,
+                      const QStringList& documents)
         : m_headers(headers)
         , m_propagate(propagate)
         , m_allowAllLocal(allowAllLocal)
-        , m_allowedPaths(allowedPaths)
     {
-        for (QString& path : m_allowedPaths) path = QFileInfo(path).absoluteFilePath();
+        // Compare resolved paths so a symlink cannot lead outside --allow.
+        // Paths that do not exist resolve to an empty string and are dropped.
+        for (const QString& path : allowedPaths) {
+            const QString root = QFileInfo(path).canonicalFilePath();
+            if (!root.isEmpty()) m_allowedPaths.append(root);
+        }
+        for (const QString& path : documents) {
+            const QString file = QFileInfo(path).canonicalFilePath();
+            if (!file.isEmpty()) m_documents.append(file);
+        }
     }
 
     void interceptRequest(QWebEngineUrlRequestInfo& info) override
@@ -84,23 +93,28 @@ public:
         }
         const QUrl url = info.requestUrl();
         if (url.isLocalFile() && !m_allowAllLocal) {
-            const QString path = QFileInfo(url.toLocalFile()).absoluteFilePath();
-            bool allowed = false;
-            for (const QString& root : m_allowedPaths) {
-                if (!root.isEmpty() && (path == root || path.startsWith(root + QLatin1Char('/')))) {
-                    allowed = true;
-                    break;
-                }
-            }
-            if (!allowed) info.block(true);
+            if (!isPermitted(url.toLocalFile())) info.block(true);
         }
     }
 
 private:
+    bool isPermitted(const QString& localFile) const
+    {
+        const QString path = QFileInfo(localFile).canonicalFilePath();
+        if (path.isEmpty()) return false;
+        if (m_documents.contains(path)) return true;
+        for (const QString& root : m_allowedPaths) {
+            const QString prefix = root.endsWith(QLatin1Char('/')) ? root : root + QLatin1Char('/');
+            if (path == root || path.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
     QMap<QString, QString> m_headers;
     bool m_propagate = true;
     bool m_allowAllLocal = false;
     QStringList m_allowedPaths;
+    QStringList m_documents;
 };
 
 double printableWidthPx(const QPageLayout& layout)
@@ -923,8 +937,15 @@ bool HtmlToPdfConverter::convertDocuments(const QList<ObjectSettings>& inputs, c
         const QUrl origin = inputUrl(object.page);
         profile.cookieStore()->setCookie(extra, origin);
     }
+    // The documents named on the command line are always readable.
+    QStringList documents;
+    for (const ObjectSettings& document : inputs) {
+        if (document.page == QStringLiteral("-")) continue;
+        const QUrl url = inputUrl(document.page);
+        if (url.isLocalFile()) documents.append(url.toLocalFile());
+    }
     HeaderInterceptor interceptor(object.customHeaders, object.customHeaderPropagation,
-                                  object.enableLocalFileAccess, object.allowedPaths);
+                                  object.enableLocalFileAccess, object.allowedPaths, documents);
     if (!object.customHeaders.isEmpty() ||
         (!object.enableLocalFileAccess && !object.allowedPaths.isEmpty())) {
         profile.setUrlRequestInterceptor(&interceptor);
